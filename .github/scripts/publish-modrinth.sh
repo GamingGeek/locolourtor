@@ -55,6 +55,7 @@ for target in "${targets[@]}"; do
       changelog: $changelog,
       version_type: (if $prerelease then "beta" else "release" end),
       loaders: [$loader],
+      environment: "client_only",
       game_versions: $supported[0][$mc],
       dependencies: (if $loader == "fabric" then [{project_id: $fabricApi, dependency_type: "required"}] else [] end),
       featured: false,
