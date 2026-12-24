@@ -89,9 +89,13 @@ public final class LocolourtorCommand {
             //#endif
             > buildSetCommand() {
         return literal("set")
-                // /locolourtor set <hex>
-                .then(argument("hex", StringArgumentType.word())
-                        .executes(ctx -> executeSetHex(ctx, StringArgumentType.getString(ctx, "hex"))))
+                // /locolourtor set <colour>, detects hex, RGB or CMYK
+                .then(argument("colour", StringArgumentType.greedyString())
+                        .executes(ctx -> executeSet(ctx, StringArgumentType.getString(ctx, "colour"))))
+                // /locolourtor set hex <colour>
+                // word() can't be used here as it doesn't accept #
+                .then(literal("hex").then(argument("colour", StringArgumentType.greedyString())
+                        .executes(ctx -> executeSetHex(ctx, StringArgumentType.getString(ctx, "colour")))))
                 // /locolourtor set rgb <r> <g> <b>
                 .then(literal("rgb").then(argument("r", IntegerArgumentType.integer(0, 255))
                         .then(argument("g", IntegerArgumentType.integer(0, 255))
@@ -99,7 +103,7 @@ public final class LocolourtorCommand {
                                     int r = IntegerArgumentType.getInteger(ctx, "r");
                                     int g = IntegerArgumentType.getInteger(ctx, "g");
                                     int b = IntegerArgumentType.getInteger(ctx, "b");
-                                    return executeSetHex(ctx, rgbToHex(r, g, b));
+                                    return applyColour(ctx, ColourParser.rgbToHex(r, g, b));
                                 })))))
                 // /locolourtor set cmyk <c> <m> <y> <k>
                 .then(literal("cmyk").then(argument("c", IntegerArgumentType.integer(0, 100))
@@ -110,8 +114,23 @@ public final class LocolourtorCommand {
                                             int m = IntegerArgumentType.getInteger(ctx, "m");
                                             int y = IntegerArgumentType.getInteger(ctx, "y");
                                             int k = IntegerArgumentType.getInteger(ctx, "k");
-                                            return executeSetHex(ctx, cmykToHex(c, m, y, k));
+                                            return applyColour(ctx, ColourParser.cmykToHex(c, m, y, k));
                                         }))))));
+    }
+
+    private static int executeSet(
+            //#if NEOFORGE
+            //$$ CommandContext<CommandSourceStack> ctx,
+            //#elseif FABRIC
+            CommandContext<FabricClientCommandSource> ctx,
+            //#endif
+            String input) {
+        try {
+            return applyColour(ctx, ColourParser.parse(input));
+        } catch (IllegalArgumentException e) {
+            sendMessage(ctx, "§cInvalid colour: " + e.getMessage());
+            return 0;
+        }
     }
 
     private static int executeSetHex(
@@ -121,14 +140,21 @@ public final class LocolourtorCommand {
             CommandContext<FabricClientCommandSource> ctx,
             //#endif
             String rawHex) {
-        String hex;
         try {
-            hex = normaliseHex(rawHex);
+            return applyColour(ctx, ColourParser.normaliseHex(rawHex));
         } catch (IllegalArgumentException e) {
             sendMessage(ctx, "§cInvalid colour: " + e.getMessage());
             return 0;
         }
+    }
 
+    private static int applyColour(
+            //#if NEOFORGE
+            //$$ CommandContext<CommandSourceStack> ctx,
+            //#elseif FABRIC
+            CommandContext<FabricClientCommandSource> ctx,
+            //#endif
+            String hex) {
         sendMessage(ctx, "§7Setting your locator bar colour to §r" + hex + "§7...");
 
         var session = AuthSession.get();
@@ -410,26 +436,6 @@ public final class LocolourtorCommand {
             sendMessage(ctx, "§7Your locator bar colour: §r" + colourStr);
             return 1;
         });
-    }
-
-    private static String normaliseHex(String input) {
-        String stripped = input.startsWith("#") ? input.substring(1) : input;
-        if (!stripped.matches("[0-9a-fA-F]{6}")) {
-            throw new IllegalArgumentException("'" + input + "' is not a valid 6-character hex colour.");
-        }
-        return "#" + stripped.toLowerCase();
-    }
-
-    private static String rgbToHex(int r, int g, int b) {
-        return String.format("#%02x%02x%02x", r, g, b);
-    }
-
-    private static String cmykToHex(int c, int m, int y, int k) {
-        double kFactor = 1.0 - k / 100.0;
-        int r = (int) Math.round(255 * (1.0 - c / 100.0) * kFactor);
-        int g = (int) Math.round(255 * (1.0 - m / 100.0) * kFactor);
-        int b = (int) Math.round(255 * (1.0 - y / 100.0) * kFactor);
-        return rgbToHex(r, g, b);
     }
 
     private static Throwable getRootCause(Throwable t) {
