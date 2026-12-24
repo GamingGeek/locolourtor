@@ -317,8 +317,7 @@ public final class LocolourtorCommand {
             //#endif
             > buildRefreshCommand() {
         return literal("refresh").executes(LocolourtorCommand::executeRefreshAll)
-                .then(argument("player", StringArgumentType.word())
-                        .suggests((ctx, builder) -> suggestOnlinePlayers(builder))
+                .then(argument("player", new PlayerNameArgument())
                         .executes(ctx -> executeRefreshPlayer(ctx, StringArgumentType.getString(ctx, "player"))));
     }
 
@@ -389,7 +388,7 @@ public final class LocolourtorCommand {
         return 1;
     }
 
-    private static CompletableFuture<Suggestions> suggestOnlinePlayers(SuggestionsBuilder builder) {
+    static CompletableFuture<Suggestions> suggestOnlinePlayers(SuggestionsBuilder builder) {
         //#if FABRIC && MC <= 12111
         var handler = MinecraftClient.getInstance().getNetworkHandler();
         if (handler != null) {
