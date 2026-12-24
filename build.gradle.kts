@@ -19,6 +19,17 @@ repositories {
     maven("https://maven.neoforged.net/releases")
 }
 
+// Loom only looks for LWJGL on Maven Central, which doesn't have Mojang's own builds (e.g. 3.4.1-mojang-2.15.0.3).
+// We only compile against it, so use the matching stock release instead.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        val version = requested.version.orEmpty()
+        if (requested.group == "org.lwjgl" && "-mojang" in version) {
+            useVersion(version.substringBefore("-mojang"))
+        }
+    }
+}
+
 dependencies {
     // Fabric API — provided via per-version gradle.properties
     val fabricApiVersion = findProperty("dependency.fabric-api.version") as? String
