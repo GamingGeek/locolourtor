@@ -11,6 +11,7 @@ export type Env = {
   COLOURS_KV: KVNamespace;
   SESSION_KV: KVNamespace;
   BROADCASTER: DurableObjectNamespace<ColourBroadcaster>;
+  BROADCASTER_SHARDS?: string;
   JWT_SECRET: string;
   RL_AUTH: RateLimit;
   RL_COLOUR_READ: RateLimit;

@@ -56,6 +56,9 @@ namespace_id = "1005"
   period = 60
 
 
+[vars]
+BROADCASTER_SHARDS = "16"
+
 [durable_objects]
 bindings = [{ name = "BROADCASTER", class_name = "ColourBroadcaster" }]
 

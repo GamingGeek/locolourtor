@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { verify } from "hono/jwt";
 import { ColourBroadcaster } from "./durable/ColourBroadcaster";
+import { pickBroadcasterShardName } from "./lib/sharding";
 import {
   getWsPenaltyRemainingSec,
   rateLimiter,
@@ -104,7 +105,8 @@ app.get(
     headers.set("X-WS-Client-IP", c.get("wsClientIp")!);
 
     const forwardedRequest = new Request(c.req.raw, { headers });
-    const id = c.env.BROADCASTER.idFromName("global");
+    const shardName = pickBroadcasterShardName(c.env);
+    const id = c.env.BROADCASTER.idFromName(shardName);
     const broadcaster = c.env.BROADCASTER.get(id);
     return broadcaster.fetch(forwardedRequest);
   },

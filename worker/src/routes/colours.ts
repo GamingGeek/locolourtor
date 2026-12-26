@@ -7,6 +7,7 @@ import {
   normaliseHex,
   parseUuidList,
 } from "../lib/colour";
+import { broadcastColourUpdate } from "../lib/sharding";
 import { rateLimiter } from "../middleware/rateLimit";
 import type { Env, JwtPayload } from "../types";
 
@@ -165,16 +166,11 @@ colourRouter.put("/colour", jwtAuth, modRateLimit, async (c) => {
 
   await c.env.COLOURS_KV.put(uuid, hex);
 
+  const broadcastPromise = broadcastColourUpdate(c.env, { uuid, colour: hex });
   try {
-    const id = c.env.BROADCASTER.idFromName("global");
-    const broadcaster = c.env.BROADCASTER.get(id);
-    await broadcaster.fetch("http://internal/broadcast", {
-      method: "POST",
-      body: JSON.stringify({ uuid, colour: hex }),
-      headers: { "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    console.error("Failed to broadcast colour update:", e);
+    c.executionCtx.waitUntil(broadcastPromise);
+  } catch {
+    await broadcastPromise;
   }
 
   return c.json({ ok: true, colour: hex });
@@ -184,16 +180,11 @@ colourRouter.delete("/colour", jwtAuth, modRateLimit, async (c) => {
   const uuid = c.get("jwtPayload").sub;
   await c.env.COLOURS_KV.delete(uuid);
 
+  const broadcastPromise = broadcastColourUpdate(c.env, { uuid, colour: null });
   try {
-    const id = c.env.BROADCASTER.idFromName("global");
-    const broadcaster = c.env.BROADCASTER.get(id);
-    await broadcaster.fetch("http://internal/broadcast", {
-      method: "POST",
-      body: JSON.stringify({ uuid, colour: null }),
-      headers: { "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    console.error("Failed to broadcast colour reset:", e);
+    c.executionCtx.waitUntil(broadcastPromise);
+  } catch {
+    await broadcastPromise;
   }
 
   return c.json({ ok: true, message: "Colour reset to default" });
