@@ -15,6 +15,46 @@ id = "75a316f882ac45bcaab439e6862b7773"
 binding = "SESSION_KV"
 id = "36ad2902c35445fab377c399a77cad72"
 
+[[ratelimits]]
+name = "RL_AUTH"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+[[ratelimits]]
+name = "RL_COLOUR_READ"
+namespace_id = "1002"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60
+
+[[ratelimits]]
+name = "RL_COLOUR_WRITE"
+namespace_id = "1003"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+[[ratelimits]]
+name = "RL_WS_AUTH"
+namespace_id = "1004"
+
+  [ratelimits.simple]
+  limit = 15
+  period = 60
+
+[[ratelimits]]
+name = "RL_WS_IP"
+namespace_id = "1005"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
 
 [durable_objects]
 bindings = [{ name = "BROADCASTER", class_name = "ColourBroadcaster" }]

@@ -9,7 +9,7 @@ export const authRouter = new Hono<{ Bindings: Env }>();
 
 authRouter.post(
   "/verify",
-  rateLimiter({ limit: 10, windowSec: 60, keyPrefix: "rl:auth" }),
+  rateLimiter({ binding: "RL_AUTH", windowSec: 60, keyPrefix: "auth" }),
   async (c) => {
     let body: {
       uuid?: unknown;

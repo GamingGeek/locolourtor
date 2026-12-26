@@ -1,5 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
+import { recordWsMessagePenalty } from "../middleware/rateLimit";
 import type { Env } from "../types";
+
+type WsAttachment = {
+  identityKey: string;
+  ip: string;
+};
 
 export class ColourBroadcaster extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -9,11 +15,20 @@ export class ColourBroadcaster extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
 
-    if (request.headers.get("Upgrade") === "websocket") {
+    if (request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
 
+      const ip = request.headers.get("X-WS-Client-IP")?.trim() ?? "";
+      const identityKey =
+        request.headers.get("X-WS-Identity-Key")?.trim() ?? "";
+
+      if (!ip || !identityKey) {
+        return new Response("Missing client identity", { status: 400 });
+      }
+
       this.ctx.acceptWebSocket(server);
+      server.serializeAttachment({ identityKey, ip } satisfies WsAttachment);
 
       return new Response(null, {
         status: 101,
@@ -56,9 +71,27 @@ export class ColourBroadcaster extends DurableObject<Env> {
 
   async webSocketMessage(
     ws: WebSocket,
-    message: string | ArrayBuffer,
+    _message: string | ArrayBuffer,
   ): Promise<void> {
-    if (message === "ping") ws.send("pong");
+    const attachment = ws.deserializeAttachment() as WsAttachment | null;
+    try {
+      ws.close(1008, "Incoming messages are not accepted");
+    } catch {}
+
+    if (!attachment?.identityKey) {
+      console.warn(
+        "Closed WebSocket on unsolicited message without identity attachment",
+      );
+      return;
+    }
+
+    await recordWsMessagePenalty(this.env.SESSION_KV, attachment.identityKey);
+    if (attachment.ip && attachment.identityKey !== `ip:${attachment.ip}`) {
+      await recordWsMessagePenalty(
+        this.env.SESSION_KV,
+        `ip:${attachment.ip}`,
+      );
+    }
   }
 
   async webSocketClose(

@@ -37,9 +37,15 @@ async function resolveColours(
   return result;
 }
 
+const readRateLimit = rateLimiter({
+  binding: "RL_COLOUR_READ",
+  windowSec: 60,
+  keyPrefix: "colour_read",
+});
+
 colourRouter.get(
   "/colours",
-  rateLimiter({ limit: 60, windowSec: 60, keyPrefix: "rl:colour_retrieve" }),
+  readRateLimit,
   async (c) => {
     const rawUuids = c.req.query("uuids");
     if (!rawUuids)
@@ -68,7 +74,7 @@ colourRouter.get(
 
 colourRouter.post(
   "/colours",
-  rateLimiter({ limit: 60, windowSec: 60, keyPrefix: "rl:colour_retrieve" }),
+  readRateLimit,
   async (c) => {
     let body: { uuids?: unknown };
     try {
@@ -117,9 +123,9 @@ const jwtAuth: MiddlewareHandler<{
 };
 
 const modRateLimit = rateLimiter({
-  limit: 10,
+  binding: "RL_COLOUR_WRITE",
   windowSec: 60,
-  keyPrefix: "rl:locolourtor",
+  keyPrefix: "colour_write",
   keyGenerator: (c) =>
     c.get("jwtPayload")?.sub ?? c.req.header("CF-Connecting-IP") ?? "unknown",
 });
